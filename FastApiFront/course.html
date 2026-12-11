@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course API</title>
+    <style>
+        :root {
+            --bg: #0f1419;
+            --panel: #1a222c;
+            --panel-2: #222c38;
+            --line: #314050;
+            --text: #e8eef4;
+            --muted: #8fa3b5;
+            --get: #3d9c78;
+            --post: #3b7dd8;
+            --delete: #c44c4c;
+            --accent: #e08a2e;
+            --ok: #2f9e6b;
+            --err: #d45555;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+            background:
+                radial-gradient(ellipse at top left, #1b2838 0%, transparent 50%),
+                linear-gradient(160deg, #0f1419, #151c24 45%, #10161d);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            flex-shrink: 0;
+            border-bottom: 1px solid var(--line);
+            padding: 22px 28px;
+            background: rgba(15, 20, 25, 0.9);
+            z-index: 5;
+        }
+
+        header h1 {
+            font-family: "IBM Plex Serif", Georgia, serif;
+            font-size: 1.6rem;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            gap: 0;
+            flex: 1;
+            min-height: 0;
+        }
+
+        nav {
+            position: sticky;
+            top: 0;
+            align-self: start;
+            height: 100%;
+            border-right: 1px solid var(--line);
+            padding: 18px 12px;
+            background: rgba(20, 26, 34, 0.7);
+            overflow-y: auto;
+        }
+
+        nav a {
+            display: block;
+            color: var(--muted);
+            text-decoration: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.92rem;
+        }
+
+        nav a:hover { background: var(--panel-2); color: var(--text); }
+
+        main {
+            padding: 20px 24px 48px;
+            min-height: 0;
+            overflow: auto;
+        }
+
+        .group {
+            margin-bottom: 18px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: var(--panel);
+            overflow: hidden;
+        }
+
+        .group-title {
+            padding: 12px 16px;
+            background: var(--panel-2);
+            border-bottom: 1px solid var(--line);
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .op {
+            border-top: 1px solid var(--line);
+        }
+
+        .op:first-child { border-top: none; }
+
+        .op-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .op-head:hover { background: rgba(255, 255, 255, 0.02); }
+
+        .method {
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            min-width: 68px;
+            text-align: center;
+            padding: 4px 8px;
+            border-radius: 6px;
+            color: #fff;
+        }
+
+        .method.GET { background: var(--get); }
+        .method.POST { background: var(--post); }
+        .method.DELETE { background: var(--delete); }
+
+        .mark {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: rgba(224, 138, 46, 0.14);
+            border: 1px solid rgba(224, 138, 46, 0.45);
+            color: var(--accent);
+            white-space: nowrap;
+        }
+
+        .desc {
+            margin-top: 12px;
+            padding: 10px 12px;
+            font-size: 0.85rem;
+            line-height: 1.45;
+            color: var(--muted);
+            background: rgba(224, 138, 46, 0.06);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 8px 8px 0;
+        }
+
+        .path {
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-size: 0.92rem;
+        }
+
+        .summary {
+            color: var(--muted);
+            margin-left: auto;
+            font-size: 0.85rem;
+        }
+
+        .op-body {
+            display: none;
+            padding: 0 16px 16px;
+            border-top: 1px solid var(--line);
+            background: rgba(0, 0, 0, 0.15);
+        }
+
+        .op.open .op-body { display: block; }
+
+        .params {
+            display: grid;
+            gap: 10px;
+            margin: 14px 0;
+        }
+
+        .param {
+            display: grid;
+            grid-template-columns: 160px 1fr;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .param label {
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .param label b {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .param label .req {
+            color: var(--accent);
+            font-size: 0.75rem;
+        }
+
+        .param input {
+            width: 100%;
+            background: #0f1419;
+            border: 1px solid var(--line);
+            color: var(--text);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font: inherit;
+        }
+
+        .param input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        button.execute {
+            background: var(--accent);
+            color: #1a1208;
+            border: none;
+            border-radius: 8px;
+            padding: 9px 16px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button.execute:hover { filter: brightness(1.05); }
+
+        .status-line {
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .status-line.ok { color: var(--ok); }
+        .status-line.err { color: var(--err); }
+
+        .result {
+            margin-top: 8px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: #0c1015;
+            overflow: auto;
+            max-height: 420px;
+        }
+
+        .result:empty { display: none; }
+
+        table.data {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        table.data th,
+        table.data td {
+            border-bottom: 1px solid var(--line);
+            border-right: 1px solid var(--line);
+            padding: 8px 10px;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        table.data th {
+            background: #17202a;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        table.data tr:hover td { background: rgba(224, 138, 46, 0.06); }
+
+        .empty {
+            padding: 14px;
+            color: var(--muted);
+        }
+
+        pre.json {
+            margin: 0;
+            padding: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: "IBM Plex Mono", Consolas, monospace;
+            font-size: 0.82rem;
+            color: #d7e2ec;
+        }
+
+        @media (max-width: 860px) {
+            .layout { grid-template-columns: 1fr; }
+            nav { display: none; }
+            .param { grid-template-columns: 1fr; }
+            .summary { display: none; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Course API</h1>
+</header>
+<div class="layout">
+    <nav id="nav"></nav>
+    <main id="main"></main>
+</div>
+
+<script>
+const GROUPS = [
+    {
+        name: "users",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/users",
+                summary: "create",
+                params: [
+                    { name: "name", required: true },
+                    { name: "lastname", required: true },
+                    { name: "hash_pwd", required: true },
+                    { name: "email", required: true },
+                    { name: "nickname", required: false, default: "#" },
+                    { name: "bio", required: false },
+                    { name: "server_role", required: false, default: "student" }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/users/{user_id}",
+                summary: "delete",
+                params: [{ name: "user_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/users", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "chats",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/chats",
+                summary: "create",
+                params: [
+                    { name: "is_private", required: false, default: "true" },
+                    { name: "name", required: false },
+                    { name: "status_value", required: false, default: "opened" }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/chats/{chat_id}",
+                summary: "delete",
+                params: [{ name: "chat_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/chats", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "chat_members",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/chat_members",
+                summary: "create",
+                params: [
+                    { name: "chat_id", required: true },
+                    { name: "user_id", required: true },
+                    { name: "role", required: false, default: "member" }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/chat_members/{chat_id}/{user_id}",
+                summary: "delete",
+                params: [
+                    { name: "chat_id", required: true, in: "path" },
+                    { name: "user_id", required: true, in: "path" }
+                ]
+            },
+            { method: "GET", path: "/course/chat_members", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "messages",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/messages",
+                summary: "create",
+                params: [
+                    { name: "user_id", required: true },
+                    { name: "chat_id", required: true },
+                    { name: "text_value", required: true }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/messages/{message_id}",
+                summary: "delete",
+                params: [{ name: "message_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/messages", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "attachments",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/attachments",
+                summary: "create",
+                params: [
+                    { name: "message_id", required: true },
+                    { name: "filename", required: true },
+                    { name: "filepath", required: true },
+                    { name: "content_type", required: true },
+                    { name: "size", required: true }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/attachments/{attachment_id}",
+                summary: "delete",
+                params: [{ name: "attachment_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/attachments", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "attachment_previews",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/attachment_previews",
+                summary: "create",
+                params: [
+                    { name: "attachment_id", required: true },
+                    { name: "filepath", required: true },
+                    { name: "size", required: true }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/attachment_previews/{preview_id}",
+                summary: "delete",
+                params: [{ name: "preview_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/attachment_previews", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "chat_avatars",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/chat_avatars",
+                summary: "create",
+                params: [
+                    { name: "chat_id", required: true },
+                    { name: "filename", required: true },
+                    { name: "filepath", required: true },
+                    { name: "size", required: true },
+                    { name: "placement", required: false, default: "avatar" }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/chat_avatars/{avatar_id}",
+                summary: "delete",
+                params: [{ name: "avatar_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/chat_avatars", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "pictures",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/pictures",
+                summary: "create",
+                params: [
+                    { name: "filename", required: true },
+                    { name: "filepath", required: true },
+                    { name: "size", required: true },
+                    { name: "owner_id", required: true },
+                    { name: "placement", required: false, default: "avatar" }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/pictures/{picture_id}",
+                summary: "delete",
+                params: [{ name: "picture_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/pictures", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "tasks",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/tasks",
+                summary: "create",
+                params: [
+                    { name: "name", required: true },
+                    { name: "owner_id", required: true },
+                    { name: "tests_count", required: true },
+                    { name: "status_value", required: false, default: "hidden" }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/tasks/{task_id}",
+                summary: "delete",
+                params: [{ name: "task_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/tasks", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "tags",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/tags",
+                summary: "create",
+                params: [
+                    { name: "tag", required: true },
+                    { name: "owner_id", required: true }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/tags/{tag_id}",
+                summary: "delete",
+                params: [{ name: "tag_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/tags", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "collections",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/collections",
+                summary: "create",
+                params: [
+                    { name: "owner_id", required: true },
+                    { name: "name", required: true },
+                    { name: "status_value", required: false, default: "hidden" }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/collections/{collection_id}",
+                summary: "delete",
+                params: [{ name: "collection_id", required: true, in: "path" }]
+            },
+            { method: "GET", path: "/course/collections", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "tasks_in_collection",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/tasks_in_collection",
+                summary: "add task to collection by ids",
+                params: [
+                    { name: "task_id", required: true },
+                    { name: "collection_id", required: true }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/tasks_in_collection/{task_id}/{collection_id}",
+                summary: "remove task from collection",
+                params: [
+                    { name: "task_id", required: true, in: "path" },
+                    { name: "collection_id", required: true, in: "path" }
+                ]
+            },
+            { method: "GET", path: "/course/tasks_in_collection", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "collection_subscription",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/collection_subscription",
+                summary: "subscribe user to contest (collection) by ids",
+                params: [
+                    { name: "user_id", required: true },
+                    { name: "collection_id", required: true }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/collection_subscription/{user_id}/{collection_id}",
+                summary: "unsubscribe user from contest",
+                params: [
+                    { name: "user_id", required: true, in: "path" },
+                    { name: "collection_id", required: true, in: "path" }
+                ]
+            },
+            { method: "GET", path: "/course/collection_subscription", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "user_friends",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/user_friends",
+                summary: "create",
+                params: [
+                    { name: "user_id", required: true },
+                    { name: "friend_id", required: true },
+                    { name: "status_value", required: false, default: "pending" }
+                ]
+            },
+            {
+                method: "DELETE",
+                path: "/course/user_friends/{user_id}/{friend_id}",
+                summary: "delete",
+                params: [
+                    { name: "user_id", required: true, in: "path" },
+                    { name: "friend_id", required: true, in: "path" }
+                ]
+            },
+            { method: "GET", path: "/course/user_friends", summary: "select all", params: [] }
+        ]
+    },
+    {
+        name: "select",
+        endpoints: [
+            {
+                method: "GET",
+                path: "/course/select/tasks_in_collections",
+                summary: "задачи в подборках",
+                mark: "INNER JOIN",
+                desc: "Получить перечень всех задач, включенных в подборки (контесты), с указанием названия подборки, а также фамилии, имени и никнейма автора задачи. Ручка не принимает параметров (по всем подборкам должна выводить).",
+                params: []
+            },
+            {
+                method: "GET",
+                path: "/course/select/chat_messages",
+                summary: "сообщения из чата",
+                mark: "INNER JOIN + LEFT JOIN",
+                desc: "Выгрузить все сообщения из чата 1, указав никнейм отправителя, время отправки, текст сообщения, а также имя файла и путь к вложению, если к сообщению был прикреплен файл (если вложения нет, вывести NULL).",
+                params: [
+                    { name: "chat_id", required: false, default: "1" }
+                ]
+            },
+            {
+                method: "GET",
+                path: "/course/select/contest_author_stats",
+                summary: "статистика авторов контестов",
+                mark: "CROSS JOIN + COUNT, SUM",
+                desc: "Для каждого контеста посчитать количество задач в нем, количество задач, которые придуманы каждым из авторов задач контеста, а также долю, которую их задачи составляют от общего числа задач. Скалярное произведение одной таблицы на другую: если авторов n, контест повторяется в таблице n раз для вывода информации по каждому автору.",
+                params: []
+            },
+            {
+                method: "GET",
+                path: "/course/select/student_subscriptions",
+                summary: "подписки студентов",
+                mark: "LEFT JOIN + COUNT",
+                desc: "Для всех пользователей с ролью «Студент» вывести их Email, фамилию и общее количество контестов, на которые они подписаны.",
+                params: []
+            },
+            {
+                method: "GET",
+                path: "/course/select/students_collections_cross",
+                summary: "незарегистрированные студенты",
+                mark: "CROSS JOIN",
+                desc: "Сформировать декартово произведение всех пользователей с ролью «Студент» и всех существующих в базе коллекций (контестов) для проверки того, какие студенты еще не зарегистрированы на какие контесты.",
+                params: []
+            }
+        ]
+    },
+    {
+        name: "insert",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/insert/user_with_subscriptions",
+                summary: "новый пользователь + подписка на открытые контесты",
+                mark: "INSERT",
+                desc: "Добавить пользователя (со всеми необходимыми полями) и сразу подписать его на все контесты, у которых статус open.",
+                params: [
+                    { name: "name", required: true },
+                    { name: "lastname", required: true },
+                    { name: "hash_pwd", required: true },
+                    { name: "email", required: true },
+                    { name: "nickname", required: false, default: "#" },
+                    { name: "bio", required: false },
+                    { name: "server_role", required: false, default: "student" }
+                ]
+            },
+            {
+                method: "POST",
+                path: "/course/insert/students_to_contest",
+                summary: "все студенты на выбранный контест",
+                mark: "INSERT",
+                desc: "Автоматически подписать всех пользователей с ролью «Студент», которые еще не подписаны на выбранный контест (нужно ввести id контеста).",
+                params: [
+                    { name: "collection_id", required: true }
+                ]
+            }
+        ]
+    },
+    {
+        name: "update",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/update/task_tests_count",
+                summary: "+10 тестов для задачи",
+                mark: "UPDATE",
+                desc: "Увеличить количество проверочных тестов на 10 для задачи c заданным id.",
+                params: [
+                    { name: "task_id", required: true }
+                ]
+            },
+            {
+                method: "POST",
+                path: "/course/update/task_to_tagged_collections",
+                summary: "задача во все контесты с тегом",
+                mark: "UPDATE",
+                desc: "Добавить задачу ко всем контестам, которые имеют заданный тег (нужно ввести task_id и тег). Повторно добавлять задачу не нужно.",
+                params: [
+                    { name: "task_id", required: true },
+                    { name: "tag", required: true }
+                ]
+            }
+        ]
+    },
+    {
+        name: "delete",
+        endpoints: [
+            {
+                method: "POST",
+                path: "/course/delete/profile_picture",
+                summary: "удалить фото профиля",
+                mark: "DELETE",
+                desc: "Удалить фото профиля для пользователя по id. Сама картинка на диске не стирается — из базы удаляется только ссылка.",
+                params: [
+                    { name: "user_id", required: true }
+                ]
+            },
+            {
+                method: "POST",
+                path: "/course/delete/subscriptions_outside_chat",
+                summary: "отменить подписки вне чата",
+                mark: "DELETE",
+                desc: "Отменить все подписки для участников, не являющихся членами чата с заданным id.",
+                params: [
+                    { name: "chat_id", required: true }
+                ]
+            }
+        ]
+    }
+];
+
+function escapeHtml(value) {
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+}
+
+function renderTable(rows) {
+    if (!rows || !rows.length) {
+        return '<div class="empty">Таблица пуста</div>';
+    }
+    const columns = Object.keys(rows[0]);
+    const head = columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("");
+    const body = rows.map((row) => {
+        const cells = columns.map((c) => {
+            const value = row[c];
+            return `<td>${escapeHtml(value == null ? "" : value)}</td>`;
+        }).join("");
+        return `<tr>${cells}</tr>`;
+    }).join("");
+    return `<table class="data"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function extractRows(data) {
+    if (!data || typeof data !== "object") return null;
+    if (Array.isArray(data.rows)) return data.rows;
+    for (const key of Object.keys(data)) {
+        const value = data[key];
+        if (value && typeof value === "object" && !Array.isArray(value) && key !== "detail") {
+            return [value];
+        }
+    }
+    return null;
+}
+
+function renderResult(data) {
+    const rows = extractRows(data);
+    if (rows) return renderTable(rows);
+    return `<pre class="json">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
+}
+
+function buildUI() {
+    const nav = document.getElementById("nav");
+    const main = document.getElementById("main");
+
+    nav.innerHTML = GROUPS.map((g) =>
+        `<a href="#group-${g.name}">${g.name}</a>`
+    ).join("");
+
+    main.innerHTML = GROUPS.map((group, gi) => {
+        const ops = group.endpoints.map((ep, ei) => {
+            const id = `op-${gi}-${ei}`;
+            const paramsHtml = ep.params.length
+                ? `<div class="params">${ep.params.map((p) => `
+                    <div class="param">
+                        <label>
+                            <b>${escapeHtml(p.name)}</b>
+                            ${p.required ? '<span class="req">required</span>' : ""}
+                            <div>${p.in === "path" ? "path" : "query"}</div>
+                        </label>
+                        <input
+                            data-param="${escapeHtml(p.name)}"
+                            data-in="${p.in === "path" ? "path" : "query"}"
+                            value="${escapeHtml(p.default ?? "")}"
+                            placeholder="${escapeHtml(p.name)}"
+                        >
+                    </div>`).join("")}</div>`
+                : `<div class="empty" style="padding:8px 0">Параметры не нужны</div>`;
+
+            return `
+            <div class="op" id="${id}">
+                <div class="op-head" onclick="this.parentElement.classList.toggle('open')">
+                    <span class="method ${ep.method}">${ep.method}</span>
+                    <span class="path">${escapeHtml(ep.path)}</span>
+                    ${ep.mark ? `<span class="mark">${escapeHtml(ep.mark)}</span>` : ""}
+                    <span class="summary">${escapeHtml(ep.summary)}</span>
+                </div>
+                <div class="op-body">
+                    ${ep.desc ? `<div class="desc">${escapeHtml(ep.desc)}</div>` : ""}
+                    ${paramsHtml}
+                    <div class="actions">
+                        <button class="execute" type="button" data-gi="${gi}" data-ei="${ei}">Execute</button>
+                        <span class="status-line" id="status-${id}"></span>
+                    </div>
+                    <div class="result" id="result-${id}"></div>
+                </div>
+            </div>`;
+        }).join("");
+
+        return `
+        <section class="group" id="group-${group.name}">
+            <div class="group-title">${escapeHtml(group.name)}</div>
+            ${ops}
+        </section>`;
+    }).join("");
+
+    main.querySelectorAll("button.execute").forEach((btn) => {
+        btn.addEventListener("click", () => execute(Number(btn.dataset.gi), Number(btn.dataset.ei)));
+    });
+}
+
+async function execute(gi, ei) {
+    const ep = GROUPS[gi].endpoints[ei];
+    const id = `op-${gi}-${ei}`;
+    const opEl = document.getElementById(id);
+    const statusEl = document.getElementById(`status-${id}`);
+    const resultEl = document.getElementById(`result-${id}`);
+    const inputs = [...opEl.querySelectorAll("input[data-param]")];
+
+    let path = ep.path;
+    const query = new URLSearchParams();
+
+    for (const input of inputs) {
+        const name = input.dataset.param;
+        const where = input.dataset.in;
+        const value = input.value;
+        if (where === "path") {
+            if (!value) {
+                statusEl.className = "status-line err";
+                statusEl.textContent = `Нужен path-параметр: ${name}`;
+                resultEl.innerHTML = "";
+                return;
+            }
+            path = path.replace(`{${name}}`, encodeURIComponent(value));
+        } else if (value !== "") {
+            query.set(name, value);
+        }
+    }
+
+    const url = query.toString() ? `${path}?${query.toString()}` : path;
+    statusEl.className = "status-line";
+    statusEl.textContent = "Запрос...";
+    resultEl.innerHTML = "";
+
+    try {
+        const response = await fetch(url, { method: ep.method });
+        const text = await response.text();
+        let data;
+        try {
+            data = JSON.parse(text);
+        } catch {
+            data = { raw: text };
+        }
+
+        statusEl.className = `status-line ${response.ok ? "ok" : "err"}`;
+        statusEl.textContent = `${response.status} ${response.statusText} · ${ep.method} ${url}`;
+        resultEl.innerHTML = response.ok
+            ? renderResult(data)
+            : `<pre class="json">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
+    } catch (error) {
+        statusEl.className = "status-line err";
+        statusEl.textContent = "Ошибка сети";
+        resultEl.innerHTML = `<pre class="json">${escapeHtml(String(error))}</pre>`;
+    }
+}
+
+buildUI();
+</script>
+</body>
+</html>

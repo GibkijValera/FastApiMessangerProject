@@ -28,82 +28,148 @@
         .view-frame.active {
             display: block;
         }
-        .slide-panel-wrapper {
+
+        /* ===== Кнопка меню (три полоски, левый нижний угол) ===== */
+        .menu-toggle {
             position: fixed;
+            left: 20px;
             bottom: 20px;
-            left: 0;
-            z-index: 9999;
-        }
-        .slide-panel-trigger {
-            width: 25px;
-            height: 50px;
+            width: 48px;
+            height: 48px;
             background: #1e1e1e;
             border: 1px solid #3a3a3a;
-            border-left: none;
-            border-radius: 0 8px 8px 0;
+            border-radius: 12px;
             cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s ease;
-            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.3);
-        }
-        .slide-panel-trigger::before {
-            content: '▶';
-            color: #ff8c00;
-            font-size: 10px;
-        }
-        .slide-panel-wrapper:hover .slide-panel-trigger {
-            opacity: 0;
-            pointer-events: none;
-        }
-        .slide-panel {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 60px;
-            height: 25vh;
-            max-height: 200px;
-            background: #1e1e1e;
-            border: 1px solid #3a3a3a;
-            border-left: none;
-            border-radius: 0 8px 8px 0;
-            box-shadow: 2px 0 15px rgba(0, 0, 0, 0.4);
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-            overflow: hidden;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: space-around;
-            padding: 10px 0;
+            justify-content: center;
+            gap: 5px;
+            z-index: 10001;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            transition: background 0.2s ease, border-color 0.2s ease;
         }
-        .slide-panel-wrapper:hover .slide-panel {
+        .menu-toggle:hover {
+            background: #2a2a2a;
+            border-color: #ff8c00;
+        }
+        .menu-toggle-bar {
+            display: block;
+            width: 20px;
+            height: 2px;
+            border-radius: 2px;
+            background: #ffffff;
+            transition: transform 0.3s ease, opacity 0.2s ease;
+        }
+        .menu-toggle.open .menu-toggle-bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+        .menu-toggle.open .menu-toggle-bar:nth-child(2) { opacity: 0; }
+        .menu-toggle.open .menu-toggle-bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+        /* ===== Затемнение вокруг панели ===== */
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            z-index: 9999;
+        }
+        .drawer-backdrop.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* ===== Боковая панель: во всю высоту, четверть экрана ===== */
+        .drawer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 25vw;
+            min-width: 240px;
+            background: #1a1a1a;
+            border-right: 1px solid #3a3a3a;
+            box-shadow: 4px 0 20px rgba(0, 0, 0, 0.5);
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            padding: 16px 12px;
+            overflow-y: auto;
+        }
+        .drawer.open {
             transform: translateX(0);
         }
-        .panel-icon {
-            width: 35px;
-            height: 35px;
+
+        /* ===== Пункты панели ===== */
+        .drawer-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            padding: 12px 14px;
+            background: transparent;
+            border: none;
+            border-radius: 10px;
+            color: #cccccc;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+        .drawer-item:hover {
+            background: rgba(255, 140, 0, 0.1);
+            color: #ff8c00;
+        }
+        .drawer-item.active {
+            background: rgba(255, 140, 0, 0.18);
+            color: #ff8c00;
+        }
+        .drawer-item svg {
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+        .drawer-item-label {
+            flex: 1;
+        }
+        .drawer-divider {
+            height: 1px;
+            background: #3a3a3a;
+            margin: 12px 6px;
+        }
+
+        /* ===== Аватар в пункте профиля ===== */
+        .drawer-avatar {
+            position: relative;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
             display: flex;
             align-items: center;
             justify-content: center;
-            cursor: pointer;
-            color: #888;
-            font-size: 22px;
-            transition: all 0.2s ease;
-            border-radius: 8px;
-            text-decoration: none;
         }
-        .panel-icon:hover {
-            color: #ff8c00;
-            background: rgba(255, 140, 0, 0.1);
-            transform: scale(1.1);
+        .drawer-avatar svg {
+            width: 18px;
+            height: 18px;
+            color: #888888;
         }
-        .panel-icon.active {
-            color: #ff8c00;
-            background: rgba(255, 140, 0, 0.2);
-            box-shadow: 0 0 10px rgba(255, 140, 0, 0.2);
+        .drawer-avatar img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
         }
+
         .toast-notification {
             position: fixed;
             top: 20px;
@@ -113,7 +179,7 @@
             padding: 15px 20px;
             border-radius: 4px;
             box-shadow: 0 5px 15px rgba(0,0,0,0.5);
-            z-index: 10000;
+            z-index: 10002;
             transform: translateX(200%);
             transition: transform 0.3s ease;
             display: flex;
@@ -136,16 +202,57 @@
     <div id="app-content">
         <iframe id="frame-chats" src="chats.html" class="view-frame"></iframe>
         <iframe id="frame-profile" src="profile.html" class="view-frame"></iframe>
+        <iframe id="frame-user" src="" class="view-frame"></iframe>
         <iframe id="frame-settings" src="settings.html" class="view-frame"></iframe>
+        <iframe id="frame-learning" src="learning.html" class="view-frame"></iframe>
     </div>
-    <div class="slide-panel-wrapper">
-        <div class="slide-panel-trigger"></div>
-        <div class="slide-panel">
-            <div class="panel-icon active" onclick="switchTab('chats', this)" title="Чаты">💬</div>
-            <div class="panel-icon" onclick="switchTab('profile', this)" title="Профиль">👤</div>
-            <div class="panel-icon" onclick="switchTab('settings', this)" title="Настройки">⚙️</div>
-        </div>
-    </div>
+
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+    <aside class="drawer" id="drawer">
+        <button class="drawer-item" data-tab="profile" onclick="switchTab('profile', this)">
+            <span class="drawer-avatar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+                <img id="drawerAvatar" alt="Аватар" style="display: none;">
+            </span>
+            <span class="drawer-item-label">Мой профиль</span>
+        </button>
+
+        <div class="drawer-divider"></div>
+
+        <button class="drawer-item" data-tab="chats" onclick="switchTab('chats', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+            </svg>
+            <span class="drawer-item-label">Чаты</span>
+        </button>
+
+        <button class="drawer-item" data-tab="settings" onclick="switchTab('settings', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span class="drawer-item-label">Настройки</span>
+        </button>
+
+        <button class="drawer-item" data-tab="learning" onclick="switchTab('learning', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+            <span class="drawer-item-label">Обучение</span>
+        </button>
+    </aside>
+
+    <button class="menu-toggle" id="menuToggle" onclick="toggleDrawer()" aria-label="Меню" title="Меню">
+        <span class="menu-toggle-bar"></span>
+        <span class="menu-toggle-bar"></span>
+        <span class="menu-toggle-bar"></span>
+    </button>
+
     <script>
         let currentUserId = null;
         let socket = null;
@@ -161,24 +268,127 @@
                 const data = await response.json();
                 currentUserId = data.user_id;
                 connectWebSocket();
-                const chatsIcon = document.querySelector('.panel-icon[onclick*="chats"]');
-                if(chatsIcon) switchTab('chats', chatsIcon);
+                const chatsItem = document.querySelector('.drawer-item[data-tab="chats"]');
+                if (chatsItem) switchTab('chats', chatsItem);
             } catch (error) {
                 console.error('Init error:', error);
             }
         }
 
+        // Из чужого профиля: открыть чаты и «виртуальный» диалог с пользователем
+        // (чат ещё не создан, появится в списке только после отправки первого сообщения)
+        function openDialogWithUser(userId, nickname) {
+            const chatsItem = document.querySelector('.drawer-item[data-tab="chats"]');
+            if (chatsItem) switchTab('chats', chatsItem);
+            const chatsFrame = document.getElementById('frame-chats');
+            if (chatsFrame && chatsFrame.contentWindow) {
+                chatsFrame.contentWindow.postMessage({
+                    type: 'OPEN_DIALOG_WITH_USER',
+                    user_id: userId,
+                    nickname: nickname || ''
+                }, '*');
+            }
+        }
+
+        window.addEventListener('message', (event) => {
+            if (event.data && event.data.type === 'OPEN_DIALOG_WITH_USER') {
+                openDialogWithUser(event.data.user_id, event.data.nickname);
+            } else if (event.data && event.data.type === 'OPEN_USER_PROFILE') {
+                // Переход на профиль пользователя (из чатов: клик по аватарке)
+                openUserProfile(event.data.user_id);
+            }
+        });
+
+        // Прямой переход в SPA с параметром диалога (когда user.html открыт сам по себе)
+        (function () {
+            const params = new URLSearchParams(window.location.search);
+            const dialogUserId = params.get('dialog_user_id');
+            if (dialogUserId) {
+                // Чаты грузятся в iframe асинхронно — ждём готовности
+                const tryOpen = (attempts) => {
+                    const chatsFrame = document.getElementById('frame-chats');
+                    if (chatsFrame && chatsFrame.contentWindow && chatsFrame.contentWindow.document.readyState === 'complete') {
+                        openDialogWithUser(Number(dialogUserId), params.get('dialog_nick') || '');
+                        // Чистим URL, чтобы при F5 диалог не открывался повторно
+                        window.history.replaceState({}, '', '/index.html');
+                    } else if (attempts > 0) {
+                        setTimeout(() => tryOpen(attempts - 1), 200);
+                    }
+                };
+                setTimeout(() => tryOpen(25), 500);
+            }
+        })();
+
         function switchTab(tabName, element) {
-            document.querySelectorAll('.panel-icon').forEach(icon => icon.classList.remove('active'));
-            if(element) element.classList.add('active');
+            document.querySelectorAll('.drawer-item').forEach(item => item.classList.remove('active'));
+            if (element) element.classList.add('active');
             document.querySelectorAll('.view-frame').forEach(frame => frame.classList.remove('active'));
             const activeFrame = document.getElementById(`frame-${tabName}`);
-            if(activeFrame) {
+            if (activeFrame) {
                 activeFrame.classList.add('active');
             }
-            if(activeFrame && activeFrame.contentWindow) {
+            if (activeFrame && activeFrame.contentWindow) {
                 activeFrame.contentWindow.postMessage({ type: 'TAB_ACTIVATED', tab: tabName }, '*');
             }
+            closeDrawer();
+        }
+
+        // Чужой профиль: открывается внутри SPA тем же способом, что и вкладки.
+        // frame-user — без src до первого открытия (лениво), дальше грузит /user.html?user_id=N
+        function openUserProfile(userId) {
+            if (userId === currentUserId) {
+                switchTab('profile');
+                return;
+            }
+            const userFrame = document.getElementById('frame-user');
+            if (!userFrame) return;
+            const targetSrc = `/user.html?user_id=${userId}`;
+            // Перезагружаем iframe, чтобы при повторном открытии другого профиля
+            // (или того же после изменения данных) состояние было свежим
+            userFrame.src = targetSrc;
+            document.querySelectorAll('.view-frame').forEach(frame => frame.classList.remove('active'));
+            userFrame.classList.add('active');
+            closeDrawer();
+        }
+
+        /* ===== Открытие / закрытие боковой панели ===== */
+        function toggleDrawer() {
+            const drawer = document.getElementById('drawer');
+            if (drawer.classList.contains('open')) {
+                closeDrawer();
+            } else {
+                openDrawer();
+            }
+        }
+
+        function openDrawer() {
+            document.getElementById('drawer').classList.add('open');
+            document.getElementById('drawerBackdrop').classList.add('show');
+            document.getElementById('menuToggle').classList.add('open');
+            refreshDrawerAvatar();
+        }
+
+        function closeDrawer() {
+            document.getElementById('drawer').classList.remove('open');
+            document.getElementById('drawerBackdrop').classList.remove('show');
+            document.getElementById('menuToggle').classList.remove('open');
+        }
+
+        // Закрытие по клику вне панели
+        document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+
+        // Закрытие по Escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeDrawer();
+        });
+
+        /* ===== Аватар в пункте профиля ===== */
+        function refreshDrawerAvatar() {
+            const avatarImg = document.getElementById('drawerAvatar');
+            if (!avatarImg) return;
+            avatarImg.onload = () => { avatarImg.style.display = 'block'; };
+            avatarImg.onerror = () => { avatarImg.style.display = 'none'; };
+            avatarImg.src = `/users/profile/pictures/avatar?t=${new Date().getTime()}`;
         }
 
         function connectWebSocket() {
@@ -213,6 +423,14 @@
         function handleGlobalMessage(msg) {
             if (!msg.id || !msg.chat_id) return;
             const isOwnMessage = msg.user_id === currentUserId;
+            // Уведомления только о новых сообщениях — не о delete/patch
+            if (msg.action && msg.action !== 'send') {
+                const chatFrame = document.getElementById('frame-chats');
+                if (chatFrame && chatFrame.contentWindow) {
+                    chatFrame.contentWindow.postMessage({ type: 'NEW_MESSAGE', data: msg }, '*');
+                }
+                return;
+            }
             if (!isOwnMessage) {
                 showToast(msg);
                 const chatFrame = document.getElementById('frame-chats');

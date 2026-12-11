@@ -12,6 +12,8 @@ from redis_manager.redis import redis_manager
 from root import root_router
 from websocket.ws import ws_router
 from html_res.html import html_router
+from learning.learning import learning_router
+from course.course import course_router
 @asynccontextmanager
 async def lifespan(app: FastAPI()):
     await redis_manager.connect()
@@ -28,7 +30,8 @@ app.include_router(media_router)
 app.include_router(root_router)
 app.include_router(ws_router)
 app.include_router(html_router)
-
+app.include_router(learning_router)
+app.include_router(course_router)
 @app.exception_handler(RedirectException)
 async def redirect_to_auth_handler(request: Request, exc: RedirectException):
     return RedirectResponse(url=exc.url, status_code=302)

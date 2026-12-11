@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Профиль пользователя</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #121212;
+            color: #ffffff;
+            min-height: 100vh;
+        }
+
+        /* ===== Верхняя панель с поиском (как на своём профиле) ===== */
+        .topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 52px;
+            background: #1e1e1e;
+            border-bottom: 1px solid #3a3a3a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 500;
+        }
+        .topbar-search-wrap {
+            position: relative;
+            width: 380px;
+            max-width: 50vw;
+        }
+        .topbar-search-input {
+            width: 100%;
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 20px;
+            padding: 8px 16px;
+            color: #fff;
+            font-family: inherit;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .topbar-search-input:focus { border-color: #ff8c00; }
+        .topbar-search-input::placeholder { color: #666; }
+
+        .search-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            background: #232323;
+            border: 1px solid #3a3a3a;
+            border-radius: 10px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            display: none;
+            overflow: hidden;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+        .search-dropdown.show { display: block; }
+        .search-group-title {
+            padding: 8px 14px 4px;
+            font-size: 11px;
+            color: #ff8c00;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .search-person {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 14px;
+            cursor: pointer;
+            text-decoration: none;
+            color: #fff;
+            font-size: 13px;
+            transition: background 0.15s;
+        }
+        .search-person:hover { background: #2a2a2a; }
+        .search-person-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+        }
+        .search-person-names { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+        .search-person-nick { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .search-person-fullname { font-size: 11px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .search-person-nick mark { background: none; color: #ff8c00; font-weight: 700; }
+        .search-person-fullname mark { background: none; color: #ffb347; }
+        .search-empty { padding: 14px; text-align: center; color: #888; font-size: 12px; }
+
+        .topbar-me {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            border-radius: 20px;
+            padding: 4px 12px 4px 4px;
+            transition: background 0.2s;
+            text-decoration: none;
+        }
+        .topbar-me:hover { background: #2a2a2a; }
+        .topbar-me-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+        }
+        .topbar-me-nick { font-size: 13px; font-weight: 600; color: #fff; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* ===== Контент профиля ===== */
+        .profile-page {
+            min-height: 100vh;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-start;
+            padding-left: 80px;
+            padding-top: 132px;
+        }
+        .profile-container {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 0 40px 40px 0;
+            width: 100%;
+            max-width: 700px;
+        }
+        .avatar-section {
+            position: relative;
+            margin-left: 0;
+            margin-bottom: 20px;
+        }
+        .avatar-wrapper {
+            position: relative;
+            width: 337.5px;
+            height: 337.5px;
+        }
+        .avatar-img {
+            width: 337.5px;
+            height: 337.5px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid #3a3a3a;
+            display: block;
+        }
+        /* Кнопка «Написать сообщение»: под аватаркой, над именем и ником,
+           по ширине совпадает с аватаркой (337.5px) */
+        .write-message-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: #ff8c00;
+            color: #1a1a1a;
+            border: none;
+            border-radius: 22px;
+            padding: 10px 22px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 18px;
+            width: 337.5px;
+            transition: filter 0.2s;
+        }
+        .write-message-btn:hover { filter: brightness(1.1); }
+        .write-message-btn svg { width: 16px; height: 16px; }
+        .profile-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-left: 0;
+            width: 100%;
+        }
+        .nickname { font-size: 24px; font-weight: 700; color: #ffffff; }
+        .fullname { font-size: 14px; color: #888; font-weight: 400; }
+        .bio { font-size: 12px; color: #ffffff; font-weight: 400; max-width: 400px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+    <!-- Верхняя панель: поиск людей + свой профиль -->
+    <div class="topbar">
+        <div class="topbar-search-wrap">
+            <input type="text" class="topbar-search-input" id="peopleSearch" placeholder="Поиск" autocomplete="off">
+            <div class="search-dropdown" id="searchDropdown"></div>
+        </div>
+        <a class="topbar-me" id="topbarMe" href="/profile.html" title="Мой профиль">
+            <img class="topbar-me-avatar" id="topbarMeAvatar" alt="Мой аватар">
+            <span class="topbar-me-nick" id="topbarMeNick"></span>
+        </a>
+    </div>
+
+    <div class="profile-page">
+        <div class="profile-container">
+            <div class="avatar-section">
+                <div class="avatar-wrapper">
+                    <img src="" alt="Avatar" class="avatar-img" id="avatarImg">
+                </div>
+            </div>
+            <button class="write-message-btn" id="writeMessageBtn" title="Написать сообщение">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                Написать сообщение
+            </button>
+            <div class="profile-info">
+                <div class="nickname" id="nickname"></div>
+                <div class="fullname" id="fullname"></div>
+                <div class="bio" id="bio"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let userData = null;
+        let profileUserId = null;   // чей профиль открыт
+        let myNickname = '';
+        let myUserId = null;
+        let privatePartners = [];   // для локального поиска
+
+        window.addEventListener('message', (event) => {
+            if (event.data.type === 'TAB_ACTIVATED') {
+                loadProfile();
+            }
+        });
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function getQueryParam(name) {
+            const params = new URLSearchParams(window.location.search);
+            return params.get(name);
+        }
+
+        /* ===== Заголовок: мой аватар + ник ===== */
+        function loadTopbarMe() {
+            const avatarImg = document.getElementById('topbarMeAvatar');
+            avatarImg.src = `/users/profile/pictures/avatar?t=${Date.now()}`;
+            avatarImg.onerror = () => { avatarImg.src = `/users/profile/pictures/avatar`; };
+            const meNick = document.getElementById('topbarMeNick');
+            if (myNickname) meNick.textContent = myNickname;
+        }
+
+        /* ===== Поиск людей (как на своём профиле) ===== */
+        const SEARCH_LIMIT = 10;
+        let searchRequestId = 0;
+        let searchDebounce = null;
+
+        function fieldStartsWith(value, q) {
+            return (value || '').toLowerCase().startsWith(q);
+        }
+        function personId(p) { return p.id ?? p.user_id; }
+        function personLabel(p) { return p.nickname || `id${personId(p)}`; }
+        function personFullname(p) { return [p.lastname, p.name].filter(Boolean).join(' '); }
+
+        // Подсветка совпавшей подстроки
+        function highlight(text, q) {
+            const safe = escapeHtml(text || '');
+            if (!q) return safe;
+            const lowerText = (text || '').toLowerCase();
+            const idx = lowerText.indexOf(q);
+            if (idx === -1) return safe;
+            const before = escapeHtml(text.slice(0, idx));
+            const match = escapeHtml(text.slice(idx, idx + q.length));
+            const after = escapeHtml(text.slice(idx + q.length));
+            return `${before}<mark>${match}</mark>${after}`;
+        }
+
+        async function loadPrivatePartners() {
+            try {
+                const response = await fetch('/chats/private_partners', { credentials: 'include' });
+                if (response.status === 401) return;
+                const data = await response.json();
+                privatePartners = (data.ok && data.partners) ? data.partners : [];
+            } catch (error) {
+                console.error('Ошибка загрузки партнёров:', error);
+                privatePartners = [];
+            }
+        }
+
+        async function runGlobalSearch(raw) {
+            try {
+                const response = await fetch(`/chats/search_people?search_str=${encodeURIComponent(raw)}`, { credentials: 'include' });
+                if (response.status === 401) return [];
+                const data = await response.json();
+                return (data.ok && data.people) ? data.people : [];
+            } catch (error) {
+                console.error('Ошибка поиска людей:', error);
+                return [];
+            }
+        }
+
+        async function performSearch(raw) {
+            const requestId = ++searchRequestId;
+            const q = raw.replace(/^@/, '').trim().toLowerCase();
+            if (!q) { hideDropdown(); return; }
+
+            const localMatches = privatePartners.filter(p =>
+                fieldStartsWith(p.nickname, q) ||
+                fieldStartsWith(p.lastname, q) ||
+                fieldStartsWith(p.name, q)
+            );
+            const localIds = new Set(localMatches.map(personId));
+
+            const globalPeople = await runGlobalSearch(raw);
+            if (requestId !== searchRequestId) return;
+            const groups = [
+                { people: [] },   // по нику
+                { people: [] },   // по фамилии
+                { people: [] },   // по имени
+            ];
+            const seen = new Set(localIds);
+            globalPeople.forEach(p => {
+                if (seen.has(personId(p))) return;
+                if (fieldStartsWith(p.nickname, q)) {
+                    groups[0].people.push(p); seen.add(personId(p));
+                } else if (fieldStartsWith(p.lastname, q)) {
+                    groups[1].people.push(p); seen.add(personId(p));
+                } else if (fieldStartsWith(p.name, q)) {
+                    groups[2].people.push(p); seen.add(personId(p));
+                }
+            });
+            const globalFlat = groups.flatMap(g => g.people);
+
+            const result = [...localMatches, ...globalFlat].slice(0, SEARCH_LIMIT);
+            renderDropdown(result, q, localMatches.length);
+        }
+
+        function renderDropdown(people, q, localCount) {
+            const dropdown = document.getElementById('searchDropdown');
+            dropdown.innerHTML = '';
+            if (people.length === 0) {
+                dropdown.innerHTML = '<div class="search-empty">Никого не найдено</div>';
+                dropdown.classList.add('show');
+                return;
+            }
+            if (localCount > 0) {
+                const t = document.createElement('div');
+                t.className = 'search-group-title';
+                t.textContent = 'Локальный поиск';
+                dropdown.appendChild(t);
+                people.slice(0, localCount).forEach(p => appendSearchPerson(dropdown, p, q));
+            }
+            const globalPeople = people.slice(localCount);
+            if (globalPeople.length > 0) {
+                const t = document.createElement('div');
+                t.className = 'search-group-title';
+                t.textContent = 'Глобальный поиск';
+                dropdown.appendChild(t);
+                globalPeople.forEach(p => appendSearchPerson(dropdown, p, q));
+            }
+            dropdown.classList.add('show');
+        }
+
+        function appendSearchPerson(container, person, q) {
+            const item = document.createElement('a');
+            item.className = 'search-person';
+            item.href = `/user.html?user_id=${personId(person)}`;
+            const avatar = document.createElement('img');
+            avatar.className = 'search-person-avatar';
+            avatar.alt = 'Аватар';
+            avatar.loading = 'lazy';
+            avatar.src = `/users/id/${personId(person)}/pictures/avatar`;
+            const names = document.createElement('span');
+            names.className = 'search-person-names';
+            names.innerHTML = `
+                <span class="search-person-nick">${highlight(personLabel(person), q)}</span>
+                <span class="search-person-fullname">${highlight(personFullname(person), q)}</span>
+            `;
+            item.appendChild(avatar);
+            item.appendChild(names);
+            container.appendChild(item);
+        }
+
+        function hideDropdown() {
+            document.getElementById('searchDropdown').classList.remove('show');
+        }
+
+        const peopleSearchInput = document.getElementById('peopleSearch');
+        peopleSearchInput.addEventListener('input', () => {
+            clearTimeout(searchDebounce);
+            const raw = peopleSearchInput.value.trim();
+            if (!raw) { searchRequestId++; hideDropdown(); return; }
+            searchDebounce = setTimeout(() => performSearch(raw), 300);
+        });
+        peopleSearchInput.addEventListener('focus', () => {
+            const raw = peopleSearchInput.value.trim();
+            if (raw) performSearch(raw);
+        });
+        document.addEventListener('click', (e) => {
+            const wrap = document.querySelector('.topbar-search-wrap');
+            if (wrap && !wrap.contains(e.target)) hideDropdown();
+        });
+
+        /* ===== Чужой профиль ===== */
+        async function loadProfile() {
+            // Кто я (для панели сверху)
+            try {
+                const meResp = await fetch('/users/me', { credentials: 'include' });
+                if (meResp.status === 401) { window.location.href = '/auth/login'; return; }
+                const me = await meResp.json();
+                myUserId = me.user_id;
+                myNickname = me.nickname || '';
+            } catch (error) {
+                console.error('Me load error:', error);
+            }
+
+            profileUserId = getQueryParam('user_id');
+            // user_id не передан или это я сам — открываем свой профиль
+            // (внутри SPA просим родителя переключить вкладку, при прямом
+            // открытии — редирект на страницу профиля)
+            if (!profileUserId || String(myUserId) === String(profileUserId)) {
+                if (window.parent !== window) {
+                    window.parent.postMessage({ type: 'OPEN_USER_PROFILE', user_id: Number(myUserId) }, '*');
+                } else {
+                    window.location.replace('/profile.html');
+                }
+                return;
+            }
+
+            try {
+                const response = await fetch(`/users/id/${profileUserId}`, { credentials: 'include' });
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        window.location.href = '/auth/login';
+                    } else {
+                        document.getElementById('nickname').textContent = 'Профиль не найден';
+                    }
+                    loadTopbarMe();
+                    return;
+                }
+                const data = await response.json();
+                userData = data;
+
+                document.getElementById('nickname').textContent = data.nickname || 'Без никнейма';
+                document.getElementById('fullname').textContent = `${data.lastname || ''} ${data.name || ''}`.trim() || 'Без имени';
+                document.getElementById('bio').textContent = data.bio || 'Биография не указана';
+
+                const avatarImg = document.getElementById('avatarImg');
+                avatarImg.src = `/users/id/${profileUserId}/pictures/avatar?t=${Date.now()}`;
+                avatarImg.onerror = () => {
+                    avatarImg.src = `/users/id/${profileUserId}/pictures/avatar`;
+                };
+
+                loadTopbarMe();
+            } catch (error) {
+                console.error('User profile load error:', error);
+            }
+        }
+
+        // Кнопка «Написать сообщение»: открываем окно чатов и «виртуальный»
+        // диалог с этим человеком. Чат до отправки первого сообщения не создается
+        // и в списке слева не отображается.
+        document.getElementById('writeMessageBtn').addEventListener('click', () => {
+            if (!profileUserId) return;
+            const inSpa = (window.parent !== window);
+            if (inSpa) {
+                // Открыт внутри SPA (iframe) — просим родителя открыть вкладку чатов
+                window.parent.postMessage({
+                    type: 'OPEN_DIALOG_WITH_USER',
+                    user_id: Number(profileUserId),
+                    nickname: userData?.nickname || ''
+                }, '*');
+            } else {
+                // Открыт напрямую — переходим в SPA с параметром диалога
+                window.location.href = `/index.html?dialog_user_id=${profileUserId}&dialog_nick=${encodeURIComponent(userData?.nickname || '')}`;
+            }
+        });
+
+        loadProfile();
+        loadPrivatePartners();
+    </script>
+</body>
+</html>

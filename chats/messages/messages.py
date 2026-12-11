@@ -1,5 +1,6 @@
 import uuid
 import aiofiles
+import base64
 import urllib.parse
 import json
 from datetime import datetime
@@ -10,12 +11,13 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, delete, update
-from databases.databases import get_db, ChatModel, ChatMember, MessageModel, AttachmentModel
+from databases.databases import get_db, ChatModel, ChatMember, MessageModel, AttachmentModel, AttachmentPreviewModel
 from auth.validation import get_current_user
 from pathlib import Path as PathLib
 from websocket.ws import manager
 messages_router = APIRouter(prefix="/{chat_id}/messages", tags=["messages"])
-from media.MediaInfo import MAX_FILE_SIZE, MAX_TOTAL_SIZE, FORBIDDEN_CONTENT_TYPE
+from media.MediaInfo import MAX_FILE_SIZE, MAX_TOTAL_SIZE, FORBIDDEN_CONTENT_TYPE, is_media, create_media_thumbnail
+from media.MediaInfo import validate_file_type, FORBIDDEN_MAGIC_TYPES
 from media.MediaInfo import MEDIA_ROOT
 
 
@@ -23,6 +25,31 @@ class PatchMessageSchema(BaseModel):
     text: str = Field(min_length=1)
     files: list[UploadFile] = []
     delete_file_ids: dict = Field(default_factory=dict)
+
+async def create_attachment_preview(attachment: AttachmentModel, content: bytes, db: AsyncSession) -> None:
+    """
+    Создает и сохраняет миниатюру для медиа-вложения.
+    Вызывается сразу после записи основного файла; для не-картинок — no-op.
+    """
+    if not is_media(attachment.content_type):
+        return
+    try:
+        preview_content = create_media_thumbnail(content)
+        PathLib("media/attachments").mkdir(parents=True, exist_ok=True)
+        preview_filename = f"{uuid.uuid4().hex}.jpg"
+        preview_filepath = f"attachments/{preview_filename}"
+        preview_full_path = PathLib(MEDIA_ROOT) / preview_filepath
+        async with aiofiles.open(preview_full_path, "wb") as f:
+            await f.write(preview_content)
+        db.add(AttachmentPreviewModel(
+            attachment_id=attachment.id,
+            filepath=preview_filepath,
+            size=len(preview_content)
+        ))
+    except Exception as e:
+        # Превью — не критично: не роняем отправку сообщения из-за него
+        print(f"Error creating attachment preview for {attachment.filepath}: {e}")
+
 
 @messages_router.patch("/{message_id}")
 async def patch_message(
@@ -67,6 +94,15 @@ async def patch_message(
 
                 if attachment:
                     files_to_delete.append(attachment.filepath)
+                    # Превью attachment удаляем тоже
+                    preview_stmt = select(AttachmentPreviewModel).where(
+                        AttachmentPreviewModel.attachment_id == attachment.id
+                    )
+                    preview_result = await db.execute(preview_stmt)
+                    preview = preview_result.scalar_one_or_none()
+                    if preview:
+                        files_to_delete.append(preview.filepath)
+                        await db.delete(preview)
                     await db.delete(attachment)
     attachments = []
     attachment_ids = []
@@ -84,6 +120,14 @@ async def patch_message(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="File type not allowed"
                 )
+            # Проверяем реальное содержимое файла через puremagic:
+            # запрещаем исполняемые и другие опасные типы
+            detected_type = await validate_file_type(file)
+            if detected_type in FORBIDDEN_MAGIC_TYPES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="File type not allowed"
+                )
             total_size += file.size
 
         if total_size > MAX_TOTAL_SIZE:
@@ -95,12 +139,14 @@ async def patch_message(
         PathLib("media/attachments").mkdir(parents=True, exist_ok=True)
 
         for file in files:
+            file.file.seek(0)   # отматываем после validate_file_type
             ext = PathLib(file.filename).suffix.lower() if file.filename else ""
             unique_filename = f"{uuid.uuid4().hex}{ext}"
             filepath = f"attachments/{unique_filename}"
             full_path = PathLib("media") / filepath
+            content = await file.read()
             async with aiofiles.open(full_path, "wb") as f:
-                await f.write(await file.read())
+                await f.write(content)
             attachment = AttachmentModel(
                 message_id=message_id,
                 filename=file.filename or unique_filename,
@@ -110,6 +156,7 @@ async def patch_message(
             )
             db.add(attachment)
             await db.flush()
+            await create_attachment_preview(attachment, content, db)
             attachments.append({
                 "id": attachment.id,
                 "filename": attachment.filename,
@@ -145,7 +192,14 @@ async def patch_message(
     }
     await manager.send_notify(chat_id=chat_id, message_data=data)
 
-    return {"ok": True, "uploaded_files": attachment_ids}
+    # Полный актуальный состав сообщения — чтобы фронт сразу перерисовал его
+    return {
+        "ok": True,
+        "uploaded_files": attachment_ids,
+        "text": message.text,
+        "time": message.sent_at.isoformat(),
+        "attachments": current_attachments
+    }
 
 
 # class DeleteMessageSchema(BaseModel):
@@ -177,6 +231,12 @@ async def delete_message(
         select(AttachmentModel.filepath).where(AttachmentModel.message_id == message_id)
     )
     filepaths = result.scalars().all()
+    previews_result = await db.execute(
+        select(AttachmentPreviewModel.filepath)
+        .join(AttachmentModel, AttachmentModel.id == AttachmentPreviewModel.attachment_id)
+        .where(AttachmentModel.message_id == message_id)
+    )
+    filepaths += previews_result.scalars().all()
 
     data = {
         "action": 'delete',
@@ -265,6 +325,98 @@ async def view_attachment(
     )
 
 
+@messages_router.get("/attachments/previews")
+async def get_attachment_previews(attachment_ids: str = Query(..., description="Список id вложений через запятую"),
+                                  chat_id: int = Path(ge=1), user_id: int = Depends(get_current_user),
+                                  db: AsyncSession = Depends(get_db)):
+    """
+    Миниатюры медиа-вложений пачкой: ?attachment_ids=1,2,3
+    Возвращает data-URL для каждого найденного превью (JPEG ~300x300).
+    Для id без превью — их просто нет в ответе; фронт грузит оригинал.
+    """
+    result = await db.execute(select(ChatMember).where(
+        ChatMember.chat_id == chat_id,
+        ChatMember.user_id == user_id))
+    if not result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No chat found or you are not a member"
+        )
+    try:
+        ids = [int(x) for x in attachment_ids.split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="attachment_ids must be comma-separated integers"
+        )
+    if not ids:
+        return {"ok": True, "previews": []}
+    # Ограничиваем пачку, чтобы запрос не раздували
+    if len(ids) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Too many ids (max 100 per request)"
+        )
+
+    previews_result = await db.execute(
+        select(AttachmentPreviewModel.attachment_id, AttachmentPreviewModel.filepath)
+        .where(AttachmentPreviewModel.attachment_id.in_(ids))
+    )
+    previews = previews_result.all()
+    response = []
+    for row in previews:
+        full_path = PathLib(MEDIA_ROOT) / row.filepath
+        if not full_path.is_file():
+            continue
+        data_bytes = full_path.read_bytes()
+        b64 = base64.b64encode(data_bytes).decode()
+        response.append({
+            "attachment_id": row.attachment_id,
+            "data": f"data:image/jpeg;base64,{b64}"
+        })
+    return {"ok": True, "previews": response}
+
+
+@messages_router.get("/attachments/all")
+async def get_chat_attachments(chat_id: int = Path(ge=1), user_id: int = Depends(get_current_user),
+                              db: AsyncSession = Depends(get_db)):
+    """
+    Все вложения чата одним списком, отсортированные по новизне.
+    media — вложения-картинки (превью для сетки), files — все остальные.
+    """
+    result = await db.execute(select(ChatMember).where(
+        ChatMember.chat_id == chat_id,
+        ChatMember.user_id == user_id))
+    if not result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No chat found or you are not a member"
+        )
+    db_request = (
+        select(AttachmentModel)
+        .join(MessageModel, MessageModel.id == AttachmentModel.message_id)
+        .where(MessageModel.chat_id == chat_id)
+        .order_by(desc(MessageModel.sent_at))
+    )
+    result = await db.execute(db_request)
+    attachments = result.scalars().all()
+    media = []
+    files = []
+    for att in attachments:
+        is_image = bool(att.content_type and att.content_type.startswith("image/"))
+        item = {
+            "id": att.id,
+            "message_id": att.message_id,
+            "filename": att.filename,
+            "content_type": att.content_type
+        }
+        if is_image:
+            media.append(item)
+        else:
+            files.append(item)
+    return {"ok": True, "media": media, "files": files}
+
+
 @messages_router.get("")
 async def get_message(limit: int = Query(20, ge=1, le=100), before: Optional[float] = None,
                       chat_id: int = Path(ge=1), user_id: int = Depends(get_current_user),
@@ -317,7 +469,7 @@ async def get_message(limit: int = Query(20, ge=1, le=100), before: Optional[flo
 
 @messages_router.post("")
 async def send_message(
-        text: str = Form(..., min_length=1, max_length=255),
+        text: str = Form(default="", max_length=255),
         chat_id: int = Path(ge=1),
         files: list[UploadFile] = File(default=[]),
         user_id: int = Depends(get_current_user),
@@ -341,6 +493,12 @@ async def send_message(
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail=f"Total files size too large. Max total size is {MAX_TOTAL_SIZE // (1024 * 1024)} MB"
+        )
+
+    if not text and not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Message must contain text or at least one file"
         )
 
     result = await db.execute(
@@ -380,8 +538,9 @@ async def send_message(
         unique_filename = f"{uuid.uuid4().hex}{ext}"
         filepath = f"attachments/{unique_filename}"
         full_path = PathLib("media") / filepath
+        content = await file.read()
         async with aiofiles.open(full_path, "wb") as f:
-            await f.write(await file.read())
+            await f.write(content)
         attachment = AttachmentModel(
             message_id=new_message.id,
             filename=file.filename or unique_filename,
@@ -391,6 +550,7 @@ async def send_message(
         )
         db.add(attachment)
         await db.flush()
+        await create_attachment_preview(attachment, content, db)
         attachments.append({"id": attachment.id, "filename": attachment.filename, "content_type": attachment.content_type})
         attachment_ids.append(attachment.id)
     data["attachments"] = attachments

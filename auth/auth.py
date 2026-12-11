@@ -27,12 +27,20 @@ def is_nonce_used(nonce):
 
 @auth_router.get("/register")
 async def register_page(request: Request):
-    return templates.TemplateResponse("login.html", {"request": request, "title": "Регистрация"})
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"title": "Регистрация"}
+    )
 
 
 @auth_router.get("/login")
 async def auth_page(request: Request):
-    return templates.TemplateResponse("auth.html", {"request": request, "title": "Авторизация"})
+    return templates.TemplateResponse(
+        request=request,
+        name="auth.html",
+        context={"title": "Авторизация"}
+    )
 
 
 class SendCodeSchema(BaseModel):

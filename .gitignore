@@ -1,10 +1,17 @@
+   __pycache__/
+   *.py[cod]
+   *$py.class
 
-.venv
-.idea/
-__pycache__/
-requirments.txt
-myssh.txt
-myssh.txt.pub
-/media/Pictures
-/media/Attachments
-databases/messanger.db
+   venv/
+   .venv/
+   ENV/
+
+   *.db
+   .env
+   *.log
+   
+
+   alembic/versions/__pycache__/
+
+   .idea/
+   .vscode/
