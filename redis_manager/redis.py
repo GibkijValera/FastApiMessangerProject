@@ -29,6 +29,14 @@ class RedisManager:
             raise RuntimeError("Redis is not connected. Call connect() first.")
         return self.redis
 
+    async def clear_online_state(self):
+        client = self.get_client()
+        keys = await client.keys("chat:*:subscribers")
+        keys += await client.keys("user:*:chats")
+        if keys:
+            await client.delete(*keys)
+            print(f"🧹 Cleared {len(keys)} stale online keys from Redis")
+
     async def subscribe_users_to_chat(self, user_ids: List[int], chat_id: int):
         client = self.get_client()
         async with client.pipeline(transaction=False) as pipe:

@@ -17,6 +17,7 @@ from course.course import course_router
 @asynccontextmanager
 async def lifespan(app: FastAPI()):
     await redis_manager.connect()
+    await redis_manager.clear_online_state()
     yield
     await redis_manager.disconnect()
 

@@ -41,7 +41,6 @@ async def create_chat(schema: SetChatSchema, owner_id: int = Depends(get_current
                 detail=f"User {member} does not exist"
             )
 
-    # Если нет имени, формируем default
     if not schema.name:
         result = await db.execute(select(UserModel.name).where(UserModel.id == owner_id))
         name = result.scalar_one_or_none()
@@ -62,8 +61,8 @@ async def create_chat(schema: SetChatSchema, owner_id: int = Depends(get_current
             continue
         new_chat_member = ChatMember(user_id=member, chat_id=new_chat.id, role="member")
         db.add(new_chat_member)
-    manager.add_new_chat(schema.members_id, new_chat.id)
     await db.commit()
+    await manager.add_new_chat(schema.members_id, new_chat.id)
     return {"ok": True, "chat_id": new_chat.id}
 
 @chats_router.get("/private_partners")
@@ -86,7 +85,6 @@ async def load_privates(user_id: int = Depends(get_current_user), db: AsyncSessi
 @chats_router.patch("/{chat_id}/avatar")
 async def set_chat_avatar(file: UploadFile = File(default=None), chat_id: int = Path(ge=1, description="id must be positive"),
                           user_id: int = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    # Проверяем, что чат существует и пользователь в нем админ/владелец
     result = await db.execute(select(ChatMember)
                      .where(ChatMember.chat_id == chat_id,
                             ChatMember.user_id == user_id,
@@ -311,7 +309,6 @@ async def load_all_chats(user_id: int = Depends(get_current_user), db: AsyncSess
             chat_partner_user_id = chat_partner_map.get(chat_id)
         last_msg = last_msg_map.get(chat_id)
 
-        # Аватар чата: для группового — аватар чата, для личного — аватар партнера
         chat_avatar = chat_avatar_map.get(chat_id)
         chat_avatar_preview = chat_avatar_preview_map.get(chat_id)
         if is_private and chat_partner_user_id is not None:
